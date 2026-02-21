@@ -1,0 +1,1481 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Arabic Sign Language Game</title>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Syne:wght@700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg:        #eaebed;
+      --bg2:       #e0e1e5;
+      --surface:   rgba(255,255,255,0.85);
+      --surface2:  rgba(255,255,255,0.65);
+      --teal:      #4a4c58;
+      --amber:     #3a3c48;
+      --rose:      #6a6d7a;
+      --indigo:    #7a7d8e;
+      --text:      #22242c;
+      --muted:     #8a8d9e;
+      --border:    rgba(192,194,201,0.75);
+      --border2:   rgba(192,194,201,0.55);
+      --glow-t:    rgba(192,194,201,0.5);
+      --glow-a:    rgba(160,162,170,0.4);
+      --gray:      #C0C2C9;
+      --gray-dark: #7a7d8a;
+      --gray-light:#f2f3f5;
+    }
+
+    *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Syne', sans-serif;
+      background: #eaebed;
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+      cursor: auto;
+    }
+
+    /* ── Custom cursor ── */
+    #cursor { display:none;
+      position: fixed;
+      width: 18px; height: 18px;
+      border: 2px solid var(--gray);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 9999;
+      transition: transform 0.1s ease, border-color 0.3s;
+      transform: translate(-50%,-50%);
+      mix-blend-mode: normal;
+    }
+    #cursor-dot { display:none;
+      position: fixed;
+      width: 5px; height: 5px;
+      background: var(--gray);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%,-50%);
+    }
+
+    /* ── Background aurora blobs ── */
+    .aurora {
+      position: fixed; inset: 0;
+      pointer-events: none; z-index: 0;
+      overflow: hidden;
+    }
+    .blob {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(80px);
+      animation: blobDrift ease-in-out infinite alternate;
+      opacity: 0.45;
+    }
+    .blob1 { width:500px;height:500px;background:radial-gradient(circle,#C0C2C9,transparent 70%); top:-100px;left:-100px; animation-duration:12s; }
+    .blob2 { width:600px;height:600px;background:radial-gradient(circle,#a8aaB2,transparent 70%); bottom:-150px;right:-100px; animation-duration:16s; animation-delay:-5s; }
+    .blob3 { width:350px;height:350px;background:radial-gradient(circle,#d0d2d8,transparent 70%); top:40%;left:50%; animation-duration:10s; animation-delay:-8s; opacity:0.15; }
+    .blob4 { width:250px;height:250px;background:radial-gradient(circle,#b8bac2,transparent 70%); top:20%;right:10%; animation-duration:14s; animation-delay:-3s; opacity:0.12; }
+    @keyframes blobDrift {
+      from { transform: translate(0,0) scale(1); }
+      to   { transform: translate(60px,40px) scale(1.12); }
+    }
+
+    /* ── Arabic rain canvas ── */
+    #rainCanvas {
+      position: fixed; inset: 0;
+      pointer-events: none; z-index: 1;
+      opacity: 0.05;
+    }
+
+    /* ── Grid overlay ── */
+    body::after {
+      content:"";
+      position:fixed; inset:0; z-index:2;
+      pointer-events:none;
+      background-image:
+        linear-gradient(rgba(192,194,201,0.25) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(192,194,201,0.25) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    /* ── Hand-drawn pattern overlay (from uploaded image) ── */
+    .pattern-overlay {
+      position: fixed; inset: 0; z-index: 3;
+      pointer-events: none;
+      background-image: url("./static/photos/gray-hand-drawn-shapes-pattern-illustration_1409-10532.avif");
+      background-repeat: repeat;
+      background-size: 420px;
+      opacity: 0.06;
+      mix-blend-mode: multiply;
+    }
+
+    /* ── Container ── */
+    .wrap {
+      position: relative; z-index: 10;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 30px 22px;
+    }
+
+    /* ── Header ── */
+    .header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; flex-wrap: wrap;
+      margin-bottom: 30px;
+      animation: headerIn 0.9s cubic-bezier(.22,1,.36,1) both;
+    }
+    @keyframes headerIn {
+      from { opacity:0; transform: translateY(-30px) skewX(-3deg); }
+      to   { opacity:1; transform: none; }
+    }
+
+    .brand {
+      display: flex; align-items: center; gap: 16px;
+    }
+
+    /* ── Brand icon ── */
+    .brand-icon {
+      font-size: 3rem;
+      filter: drop-shadow(0 2px 8px rgba(0,0,0,0.18));
+      animation: iconPulse 2.5s ease-in-out infinite;
+      display: inline-block;
+    }
+    @keyframes iconPulse {
+      0%,100% { transform: scale(1) rotate(-5deg); filter: drop-shadow(0 2px 8px rgba(0,0,0,0.15)); }
+      50%      { transform: scale(1.1) rotate(5deg); filter: drop-shadow(0 4px 14px rgba(0,0,0,0.22)); }
+    }
+
+    /* ── Headline: letter-by-letter reveal ── */
+    .brand-text h1 {
+      font-size: 1.9rem; font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      position: relative;
+      display: inline-block;
+    }
+
+    /* Each letter is a span with staggered animation */
+    .brand-text h1 .letter {
+      display: inline-block;
+      opacity: 0;
+      transform: translateY(28px) rotate(6deg);
+      animation: letterDrop 0.5s cubic-bezier(.34,1.56,.64,1) forwards;
+      background: linear-gradient(135deg, #2a2b30 0%, #5a5d6b 50%, #C0C2C9 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .brand-text h1 .letter.space {
+      display: inline-block;
+      width: 0.4em;
+      background: none;
+      -webkit-text-fill-color: transparent;
+    }
+    @keyframes letterDrop {
+      0%   { opacity: 0; transform: translateY(28px) rotate(6deg) scale(0.7); }
+      60%  { opacity: 1; }
+      100% { opacity: 1; transform: translateY(0) rotate(0deg) scale(1); }
+    }
+
+    /* After all letters drop in, a shimmer sweeps across */
+    .brand-text h1::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.18) 50%, transparent 100%);
+      transform: translateX(-100%);
+      animation: headlineShimmer 1s ease-in-out 1.8s forwards;
+      pointer-events: none;
+    }
+    @keyframes headlineShimmer {
+      0%   { transform: translateX(-120%); opacity: 1; }
+      100% { transform: translateX(120%); opacity: 0; }
+    }
+
+    /* Animated underline that draws in */
+    .headline-underline {
+      display: block;
+      height: 2px;
+      background: linear-gradient(90deg, #2a2b30, #C0C2C9, #7a7d8a);
+      border-radius: 999px;
+      margin-top: 4px;
+      width: 0%;
+      animation: underlineDraw 0.7s cubic-bezier(.22,1,.36,1) 1.6s forwards;
+      box-shadow: 0 0 8px rgba(192,194,201,0.8);
+    }
+    @keyframes underlineDraw {
+      from { width: 0%; opacity: 0; }
+      to   { width: 100%; opacity: 1; }
+    }
+
+    /* Subtitle typing effect */
+    .brand-text .subtitle {
+      display: block;
+      font-size: 0.7rem; letter-spacing: 0.2em;
+      color: var(--muted); text-transform: uppercase;
+      -webkit-text-fill-color: var(--muted);
+      margin-top: 6px;
+      overflow: hidden;
+      white-space: nowrap;
+      width: 0;
+      border-right: 2px solid #5a5d6b;
+      animation:
+        typeIn 0.8s steps(24, end) 2.2s forwards,
+        blinkCaret 0.75s step-end 2.2s 4,
+        removeCaret 0s 5.2s forwards;
+    }
+    @keyframes typeIn {
+      from { width: 0; }
+      to   { width: 15em; }
+    }
+    @keyframes blinkCaret {
+      0%,100% { border-right-color: #5a5d6b; }
+      50%      { border-right-color: transparent; }
+    }
+    @keyframes removeCaret {
+      to { border-right-color: transparent; }
+    }
+
+    /* ── Badges ── */
+    .header-badges { display: flex; gap: 8px; flex-wrap: wrap; }
+    .hbadge {
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border);
+      background: rgba(255,255,255,0.75);
+      font-size: 11px; font-weight: 700;
+      letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--text);
+      position: relative; overflow: hidden;
+      opacity: 0;
+      animation: badgePop 0.4s cubic-bezier(.34,1.56,.64,1) forwards;
+    }
+    .hbadge:nth-child(1) { animation-delay: 2.6s; }
+    .hbadge:nth-child(2) { animation-delay: 2.8s; }
+    .hbadge:nth-child(3) { animation-delay: 3.0s; }
+    @keyframes badgePop {
+      0%   { opacity: 0; transform: scale(0.6) translateY(10px); }
+      70%  { transform: scale(1.08) translateY(-2px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .hbadge::before {
+      content:"";
+      position: absolute; inset:0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent);
+      animation: shimmer 2.5s linear infinite;
+    }
+    @keyframes shimmer {
+      from { transform: translateX(-100%); }
+      to   { transform: translateX(100%); }
+    }
+
+    /* ── Main grid ── */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 22px;
+    }
+    @media(min-width:960px){ .main-grid { grid-template-columns: 470px 1fr; } }
+
+    /* ── Panel (glass card) ── */
+    .panel {
+      background: rgba(255,255,255,0.88);
+      border: 1.5px solid var(--border);
+      border-radius: 24px;
+      padding: 24px;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow:
+        0 0 0 1px rgba(192,194,201,0.3),
+        0 20px 60px rgba(0,0,0,0.08),
+        inset 0 1px 0 rgba(255,255,255,0.8);
+      position: relative;
+      overflow: hidden;
+      animation: panelIn 0.8s cubic-bezier(.22,1,.36,1) both;
+    }
+    .panel::before {
+      content:"";
+      position: absolute; top:0; left:0; right:0; height:1px;
+      background: linear-gradient(90deg, transparent, var(--gray), transparent);
+      opacity: 0.6;
+    }
+    @keyframes panelIn {
+      from { opacity:0; transform:translateY(40px); }
+      to   { opacity:1; transform:none; }
+    }
+    .panel:nth-child(2) { animation-delay: 0.1s; }
+
+    /* ── Target display ── */
+    .target-card {
+      background: linear-gradient(135deg, rgba(192,194,201,0.15), rgba(220,222,228,0.12));
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px 18px;
+      text-align: center;
+      direction: rtl;
+      position: relative;
+      overflow: hidden;
+    }
+    .target-card::after {
+      content:"";
+      position:absolute; inset:0;
+      background: conic-gradient(from 0deg at 50% 50%,
+        transparent 0deg, rgba(192,194,201,0.08) 60deg, transparent 120deg,
+        transparent 180deg, rgba(160,162,170,0.06) 240deg, transparent 300deg);
+      animation: conicSpin 8s linear infinite;
+      pointer-events: none;
+    }
+    @keyframes conicSpin { to { transform: rotate(360deg); } }
+
+    .target-letter {
+      font-family: 'Amiri', serif;
+      font-size: 100px; line-height: 1;
+      display: inline-block;
+      background: linear-gradient(135deg, #2a2b30 20%, #7a7d8a 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      filter: drop-shadow(0 2px 12px rgba(0,0,0,0.15));
+      transition: filter 0.3s;
+    }
+    .target-letter.burst {
+      animation: letterBurst 0.5s cubic-bezier(.17,.67,.3,1.3);
+    }
+    @keyframes letterBurst {
+      0%  { transform: scale(0) rotate(-20deg); opacity:0; filter:drop-shadow(0 0 20px rgba(0,0,0,0.2)); }
+      60% { transform: scale(1.15) rotate(3deg); }
+      100%{ transform: scale(1) rotate(0); opacity:1; }
+    }
+
+    .target-sub {
+      color: var(--muted); font-size: 12px;
+      font-family: 'JetBrains Mono', monospace;
+      margin-top: 8px; letter-spacing: 0.05em;
+      -webkit-text-fill-color: var(--muted);
+    }
+
+    /* detection row */
+    .det-row {
+      display: flex; align-items: center; gap: 12px;
+      margin-top: 14px; padding: 10px 14px;
+      background: rgba(0,0,0,0.3);
+      border: 1px solid var(--border2);
+      border-radius: 12px;
+    }
+    .det-label { color: var(--muted); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; white-space:nowrap; }
+    .det-letter {
+      font-family: 'Amiri', serif;
+      font-size: 1.6rem;
+      color: var(--amber);
+      filter: drop-shadow(0 0 8px var(--amber));
+      flex: 1; text-align: center;
+      -webkit-text-fill-color: var(--amber);
+    }
+    .conf-wrap { flex:1; }
+    .conf-track {
+      height: 4px; background: rgba(255,255,255,0.06);
+      border-radius: 999px; overflow:hidden;
+    }
+    .conf-fill {
+      height: 100%; width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--indigo), var(--teal));
+      box-shadow: 0 0 8px var(--teal);
+      transition: width 0.2s ease;
+    }
+    .conf-pct {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px; color: var(--teal); margin-top: 4px;
+      -webkit-text-fill-color: var(--teal);
+    }
+
+    /* ── Camera ── */
+    .cam-wrap {
+      position: relative;
+      width: 100%; max-width: 420px;
+      aspect-ratio: 1/1;
+      margin-top: 18px;
+      border-radius: 20px;
+      overflow: hidden;
+      background: #000;
+      box-shadow:
+        0 0 0 1px rgba(0,229,200,0.2),
+        0 0 40px rgba(0,229,200,0.08),
+        0 30px 60px rgba(0,0,0,0.6);
+    }
+    video, canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+    video { transform: scaleX(-1); z-index:1; }
+    canvas { z-index:2; }
+
+    /* neon frame corners */
+    .cam-corner {
+      position: absolute; z-index:4; pointer-events:none;
+      width: 28px; height: 28px;
+      border-color: var(--teal);
+      border-style: solid;
+      filter: drop-shadow(0 0 6px var(--teal));
+    }
+    .cam-corner.tl { top:12px;left:12px; border-width:2px 0 0 2px; border-radius:5px 0 0 0; }
+    .cam-corner.tr { top:12px;right:12px; border-width:2px 2px 0 0; border-radius:0 5px 0 0; }
+    .cam-corner.bl { bottom:12px;left:12px; border-width:0 0 2px 2px; border-radius:0 0 0 5px; }
+    .cam-corner.br { bottom:12px;right:12px; border-width:0 2px 2px 0; border-radius:0 0 5px 0; }
+
+    /* scanning beam */
+    .scan-beam {
+      position:absolute; left:0; right:0; height:3px; z-index:3; pointer-events:none;
+      background: linear-gradient(90deg, transparent 0%, var(--teal) 50%, transparent 100%);
+      box-shadow: 0 0 16px 4px rgba(90,93,107,0.4), 0 0 40px rgba(0,229,200,0.2);
+      animation: beamScan 2.2s ease-in-out infinite;
+    }
+    @keyframes beamScan {
+      0%  { top:0; opacity:1; }
+      80% { opacity:0.8; }
+      100%{ top:100%; opacity:0; }
+    }
+
+    /* HUD pills */
+    .cam-hud {
+      position:absolute; inset:0; z-index:5; pointer-events:none;
+      display:flex; flex-direction:column; justify-content:space-between;
+      padding: 12px;
+    }
+    .hud-top { display:flex; justify-content:space-between; gap:8px; }
+    .hud-pill {
+      background: rgba(255,255,255,0.88);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px; color: var(--teal);
+      backdrop-filter: blur(8px);
+    }
+    .hud-bottom {
+      background: rgba(255,255,255,0.82);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      display:flex; justify-content:space-between; align-items:center;
+      backdrop-filter: blur(8px);
+    }
+    .hud-player { font-size:12px; color: var(--text); font-weight:700; }
+    .hud-progress { font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--muted); }
+
+    /* ── Controls ── */
+    .controls-row {
+      display: flex; align-items: center; gap: 12px;
+      margin-top: 18px; flex-wrap: wrap;
+    }
+    .controls-row2 { display:flex; gap:10px; margin-top:10px; flex-wrap:wrap; }
+
+    /* Buttons */
+    .btn {
+      padding: 11px 20px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: rgba(255,255,255,0.9);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      font-weight: 700; font-size: 13px;
+      cursor: pointer;
+      position: relative; overflow: hidden;
+      transition: transform 0.15s, box-shadow 0.2s, border-color 0.2s;
+      white-space: nowrap;
+      letter-spacing: 0.03em;
+    }
+    .btn::before {
+      content:"";
+      position:absolute; inset:0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.07) 0%, transparent 50%);
+      pointer-events:none;
+    }
+    .btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      border-color: var(--gray-dark);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+    }
+    .btn:active:not(:disabled) { transform: translateY(0); }
+    .btn:disabled { opacity: 0.3; cursor:not-allowed; }
+
+    .btn-teal {
+      background: linear-gradient(135deg, rgba(192,194,201,0.25), rgba(220,222,228,0.2));
+      border-color: var(--gray);
+      color: var(--text);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+    .btn-teal:hover:not(:disabled) {
+      box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+      background: linear-gradient(135deg, rgba(192,194,201,0.35), rgba(220,222,228,0.3));
+    }
+
+    .btn-amber {
+      background: linear-gradient(135deg, #4a4c58, #2a2b30);
+      border-color: #3a3c48;
+      color: #fff;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.12);
+      font-size: 14px;
+    }
+    .btn-amber:hover:not(:disabled) {
+      box-shadow: 0 6px 20px rgba(0,0,0,0.18);
+      background: linear-gradient(135deg, #5a5d6b, #3a3c48);
+    }
+    /* ripple on click */
+    .btn .ripple {
+      position:absolute; border-radius:50%;
+      background: rgba(0,0,0,0.1);
+      transform: scale(0); animation: rippleAnim 0.5s linear;
+      pointer-events:none;
+    }
+    @keyframes rippleAnim {
+      to { transform: scale(4); opacity: 0; }
+    }
+
+    /* ── Marquee tips ── */
+    .tips-wrap {
+      flex:1; min-width:120px;
+      overflow:hidden;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: rgba(255,255,255,0.7);
+      position:relative; padding: 7px 0;
+    }
+    .tips-wrap::before,
+    .tips-wrap::after {
+      content:""; position:absolute; top:0; bottom:0; width:36px; z-index:2;
+    }
+    .tips-wrap::before { left:0; background: linear-gradient(90deg,rgba(235,236,240,1),transparent); }
+    .tips-wrap::after  { right:0; background: linear-gradient(270deg,rgba(235,236,240,1),transparent); }
+    .tips-track {
+      display:flex; gap:10px; width:max-content;
+      animation: tipScroll 20s linear infinite; padding:0 12px;
+    }
+    @keyframes tipScroll {
+      from { transform: translateX(0); }
+      to   { transform: translateX(-50%); }
+    }
+    .tip-item {
+      border: 1.5px solid var(--border);
+      background: rgba(255,255,255,0.9);
+      border-radius: 999px; padding: 4px 12px;
+      font-size: 11px; font-weight: 700;
+      color: var(--text); white-space: nowrap;
+      letter-spacing: 0.04em;
+    }
+
+    /* ── Status strip ── */
+    .status-strip {
+      display:flex; align-items:center; gap:10px;
+      margin-top:14px; padding:10px 14px;
+      background: rgba(255,255,255,0.75);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      font-family:'JetBrains Mono',monospace; font-size:12px;
+    }
+    .status-led {
+      width:8px;height:8px;border-radius:50%;
+      background:var(--muted); flex-shrink:0;
+      transition: background 0.3s, box-shadow 0.3s;
+    }
+    .status-led.on  { background:#5a5d6b; box-shadow:0 0 8px rgba(90,93,107,0.5); animation: ledBlink 1.8s ease-in-out infinite; }
+    .status-led.err { background:#c0392b; box-shadow:0 0 8px rgba(192,57,43,0.4); }
+    @keyframes ledBlink {
+      0%,100%{opacity:1;} 50%{opacity:0.4;}
+    }
+    .status-msg { color:var(--text); flex:1; }
+    .best-chip {
+      background: rgba(192,194,201,0.2);
+      border:1.5px solid var(--border);
+      border-radius:999px; padding:3px 12px;
+      color:var(--text); font-size:11px; white-space:nowrap;
+    }
+
+    /* ── Leaderboard panel ── */
+    .lb-title {
+      display:flex; align-items:center; gap:10px; margin-bottom:18px;
+    }
+    .lb-title h3 {
+      font-size:1.3rem; letter-spacing:0.05em;
+      color: var(--text);
+    }
+    .trophy-icon { font-size:1.5rem; animation: trophySpin 6s ease-in-out infinite; display:inline-block; }
+    @keyframes trophySpin {
+      0%,100%{ transform: rotateY(0deg); }
+      50%     { transform: rotateY(180deg); }
+    }
+
+    table { width:100%; border-collapse:collapse; }
+    thead tr {
+      border-bottom:1.5px solid var(--border);
+      background: rgba(192,194,201,0.15);
+    }
+    th {
+      padding:10px 12px; text-align:left;
+      font-size:10px; letter-spacing:0.12em; text-transform:uppercase;
+      color:var(--muted); font-weight:800;
+    }
+    tbody tr {
+      border-bottom:1px solid rgba(192,194,201,0.3);
+      transition: background 0.2s;
+    }
+    tbody tr:hover { background: rgba(192,194,201,0.15); }
+    td { padding:10px 12px; font-size:13px; color:var(--text); }
+    td.mono-td { font-family:'JetBrains Mono',monospace; color:var(--text); font-size:12px; }
+    tbody tr:nth-child(1) td { color:var(--text); font-weight:800; }
+    tbody tr:nth-child(1) td.mono-td { color:var(--gray-dark); }
+
+    .rank-medal { font-size:1rem; }
+
+    .lb-note {
+      margin-top:14px; padding:10px 14px;
+      border-radius:10px; border:1.5px dashed var(--border);
+      background:rgba(192,194,201,0.1);
+      font-family:'JetBrains Mono',monospace;
+      font-size:11px; color:var(--muted); line-height:1.7;
+    }
+
+    /* ── Modal ── */
+    .modal-back {
+      position:fixed; inset:0; z-index:200;
+      background:rgba(200,201,205,0.5);
+      backdrop-filter: blur(12px);
+      display:none; align-items:center; justify-content:center;
+      padding:20px;
+    }
+    .modal-back.open { display:flex; }
+    .modal {
+      background: rgba(255,255,255,0.97);
+      border:1px solid var(--border);
+      border-radius:24px;
+      max-width:400px; width:100%;
+      padding:34px;
+      box-shadow: 0 0 0 1px rgba(192,194,201,0.5), 0 30px 80px rgba(0,0,0,0.12);
+      animation: modalSlide 0.4s cubic-bezier(.34,1.56,.64,1) both;
+      position:relative; overflow:hidden;
+    }
+    .modal::before {
+      content:"";
+      position:absolute; top:0; left:0; right:0; height:1px;
+      background: linear-gradient(90deg, transparent, var(--gray), transparent);
+    }
+    @keyframes modalSlide {
+      from { opacity:0; transform:scale(0.8) translateY(30px); }
+      to   { opacity:1; transform:none; }
+    }
+    .modal-emoji { text-align:center; font-size:2.5rem; margin-bottom:12px; }
+    .modal h3 {
+      text-align:center; font-size:1.6rem;
+      color: var(--text);
+      margin-bottom:20px; letter-spacing:-0.02em;
+    }
+    .modal input {
+      width:100%; padding:13px 16px;
+      border-radius:12px;
+      border:1.5px solid var(--border);
+      background: #fff;
+      color:var(--text);
+      font-family:'Syne',sans-serif; font-size:15px; font-weight:700;
+      outline:none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .modal input::placeholder { color:var(--muted); }
+    .modal input:focus {
+      border-color:var(--teal);
+      box-shadow: 0 0 0 3px rgba(0,229,200,0.1), 0 0 20px rgba(0,229,200,0.1);
+    }
+    .modal-actions { display:flex; gap:10px; justify-content:flex-end; margin-top:18px; }
+
+    /* ── Particle burst on letter complete ── */
+    .particle-container {
+      position:fixed; inset:0; pointer-events:none; z-index:100;
+    }
+    .particle {
+      position:absolute;
+      border-radius:50%;
+      animation: particleFly linear forwards;
+    }
+    @keyframes particleFly {
+      0%   { transform: translate(0,0) scale(1); opacity:1; }
+      100% { opacity:0; }
+    }
+
+    /* ── Finish overlay flash ── */
+    .flash-overlay {
+      position:fixed; inset:0; z-index:150; pointer-events:none;
+      background: linear-gradient(135deg, rgba(0,229,200,0.12), rgba(91,143,255,0.12));
+      opacity:0;
+    }
+    .flash-overlay.pop {
+      animation: flashPop 0.6s ease forwards;
+    }
+    @keyframes flashPop {
+      0% { opacity:0; }
+      20%{ opacity:1; }
+      100%{ opacity:0; }
+    }
+
+    /* ── Streak bar ── */
+    .streak-row {
+      display:flex; align-items:center; gap:8px;
+      margin-top:10px;
+    }
+    .streak-label { font-size:10px; color:var(--muted); letter-spacing:0.08em; text-transform:uppercase; white-space:nowrap; }
+    .streak-pips { display:flex; gap:4px; }
+    .pip {
+      width:16px; height:6px; border-radius:3px;
+      background: rgba(255,255,255,0.06);
+      border:1px solid rgba(255,255,255,0.08);
+      transition: background 0.2s, box-shadow 0.2s;
+    }
+    .pip.lit {
+      background: var(--gray-dark);
+      box-shadow: 0 0 8px var(--teal);
+    }
+
+    /* divider */
+    .divider {
+      height:1px;
+      background: linear-gradient(90deg, transparent, var(--border), transparent);
+      margin: 18px 0;
+    }
+  </style>
+</head>
+<body>
+
+<!-- Custom cursor -->
+<div id="cursor"></div>
+<div id="cursor-dot"></div>
+
+<!-- Aurora background -->
+<div class="aurora">
+  <div class="blob blob1"></div>
+  <div class="blob blob2"></div>
+  <div class="blob blob3"></div>
+  <div class="blob blob4"></div>
+</div>
+
+<!-- Arabic letter rain -->
+<canvas id="rainCanvas"></canvas>
+
+<!-- Hand-drawn pattern overlay -->
+<div class="pattern-overlay"></div>
+
+<!-- Particle system -->
+<div class="particle-container" id="particleContainer"></div>
+<div class="flash-overlay" id="flashOverlay"></div>
+
+<div class="wrap">
+  <!-- Header -->
+  <div class="header">
+    <div class="brand">
+      <span class="brand-icon">🤟</span>
+      <div class="brand-text">
+        <h1 id="headline"></h1>
+        <div class="headline-underline"></div>
+        <span class="subtitle">AI-Powered Learning Game</span>
+      </div>
+    </div>
+    <div class="header-badges">
+      <div class="hbadge">10 Letters</div>
+      <div class="hbadge">Timed</div>
+      <div class="hbadge">Leaderboard</div>
+    </div>
+  </div>
+
+  <!-- Main grid -->
+  <div class="main-grid">
+    <!-- Left panel -->
+    <div class="panel">
+      <!-- Target -->
+      <div class="target-card">
+        <div id="targetLetter" class="target-letter">—</div>
+        <div class="target-sub" id="targetSub">Start practice or launch a game below</div>
+        <div class="det-row">
+          <span class="det-label">Detected</span>
+          <span id="predLetter" class="det-letter">—</span>
+          <div class="conf-wrap">
+            <div class="conf-track"><div class="conf-fill" id="confFill"></div></div>
+            <div class="conf-pct" id="predConf">0%</div>
+          </div>
+        </div>
+        <div class="streak-row">
+          <span class="streak-label">Streak</span>
+          <div class="streak-pips" id="streakPips">
+            <div class="pip"></div><div class="pip"></div><div class="pip"></div><div class="pip"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Camera -->
+      <div class="cam-wrap">
+        <video id="cam" autoplay playsinline muted></video>
+        <canvas id="overlay"></canvas>
+        <div class="scan-beam"></div>
+        <div class="cam-corner tl"></div>
+        <div class="cam-corner tr"></div>
+        <div class="cam-corner bl"></div>
+        <div class="cam-corner br"></div>
+        <div class="cam-hud">
+          <div class="hud-top">
+            <div class="hud-pill">👤 <span id="playerName">—</span></div>
+            <div class="hud-pill">⏱ <span id="timer" class="mono">00:00.00</span></div>
+          </div>
+          <div class="hud-bottom">
+            <span class="hud-player" id="modePill">● IDLE</span>
+            <span class="hud-progress" id="progress">—</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="controls-row">
+        <button class="btn btn-teal" id="btnTryCamera">⬡ Try Camera</button>
+        <div class="tips-wrap">
+          <div class="tips-track" id="tipsTrack">
+            <div class="tip-item">Practice first 👋</div>
+            <div class="tip-item">Hold sign steady ✓</div>
+            <div class="tip-item">Good lighting 💡</div>
+            <div class="tip-item">Hand in frame ✋</div>
+            <div class="tip-item">Conf ≥ 45% needed 🎯</div>
+            <div class="tip-item">4 streak to advance ⚡</div>
+            <div class="tip-item">Practice first 👋</div>
+            <div class="tip-item">Hold sign steady ✓</div>
+            <div class="tip-item">Good lighting 💡</div>
+            <div class="tip-item">Hand in frame ✋</div>
+            <div class="tip-item">Conf ≥ 45% needed 🎯</div>
+            <div class="tip-item">4 streak to advance ⚡</div>
+          </div>
+        </div>
+        <button class="btn btn-amber" id="btnStartGame">▶ Start Game</button>
+      </div>
+
+      <div class="controls-row2">
+        <button class="btn" id="btnStop" disabled>◼ Stop</button>
+        <button class="btn" id="btnRestart" disabled>↺ Play Again</button>
+      </div>
+
+      <div class="status-strip">
+        <div class="status-led" id="statusLed"></div>
+        <div class="status-msg" id="status">STATUS: IDLE</div>
+        <div class="best-chip">⚡ BEST: <span id="myBest">—</span></div>
+      </div>
+    </div>
+
+    <!-- Right panel: Leaderboard -->
+    <div class="panel">
+      <div class="lb-title">
+        <span class="trophy-icon">🏆</span>
+        <h3>LEADERBOARD</h3>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Rank</th><th>Player</th><th>Best Time</th><th>Date</th>
+          </tr>
+        </thead>
+        <tbody id="leaderBody"></tbody>
+      </table>
+      <div class="divider"></div>
+      <div class="lb-note">
+        // scores stored in localStorage<br>
+        // add Firebase for global leaderboard
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal -->
+<div class="modal-back" id="nameModalBack">
+  <div class="modal">
+    <div class="modal-emoji">✦</div>
+    <h3>Enter Your Name</h3>
+    <input id="nameInput" placeholder="Your name..." maxlength="24"/>
+    <div class="modal-actions">
+      <button class="btn" id="btnCancelName">Cancel</button>
+      <button class="btn btn-amber" id="btnConfirmName">Begin ▶</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.24.1/dist/ort.min.js"></script>
+<script>
+// ── Custom cursor ─────────────────────────────────────────────────────────
+const cursorRing = document.getElementById("cursor");
+const cursorDot  = document.getElementById("cursor-dot");
+document.addEventListener("mousemove", e => {
+  cursorRing.style.left = e.clientX + "px";
+  cursorRing.style.top  = e.clientY + "px";
+  cursorDot.style.left  = e.clientX + "px";
+  cursorDot.style.top   = e.clientY + "px";
+});
+document.addEventListener("mousedown", () => cursorRing.style.transform = "translate(-50%,-50%) scale(0.7)");
+document.addEventListener("mouseup",   () => cursorRing.style.transform = "translate(-50%,-50%) scale(1)");
+
+// ── Arabic rain canvas ────────────────────────────────────────────────────
+(function(){
+  const cvs = document.getElementById("rainCanvas");
+  const ctx = cvs.getContext("2d");
+  const ARABIC = "أبتثجحخدذرزسشصضطظعغفقكلمنهوي";
+  let cols = [], W, H;
+
+  function resize(){
+    W = cvs.width  = window.innerWidth;
+    H = cvs.height = window.innerHeight;
+    cols = [];
+    const count = Math.floor(W / 38);
+    for(let i=0;i<count;i++){
+      cols.push({
+        x: i * 38 + 19,
+        y: Math.random() * H,
+        speed: 0.5 + Math.random() * 1.2,
+        char: ARABIC[Math.floor(Math.random()*ARABIC.length)],
+        size: 14 + Math.floor(Math.random()*14),
+        opacity: 0.3 + Math.random()*0.5,
+        timer: 0,
+        interval: 40 + Math.floor(Math.random()*80)
+      });
+    }
+  }
+
+  resize();
+  window.addEventListener("resize", resize);
+
+  function tick(){
+    ctx.clearRect(0,0,W,H);
+    for(const c of cols){
+      c.y += c.speed;
+      if(c.y > H + 30){ c.y = -30; }
+      c.timer++;
+      if(c.timer > c.interval){ c.char = ARABIC[Math.floor(Math.random()*ARABIC.length)]; c.timer=0; }
+      ctx.globalAlpha = c.opacity;
+      ctx.fillStyle = "#C0C2C9";
+      ctx.font = `${c.size}px 'Amiri', serif`;
+      ctx.fillText(c.char, c.x, c.y);
+    }
+    ctx.globalAlpha = 1;
+    requestAnimationFrame(tick);
+  }
+  tick();
+})();
+
+// ── Ripple effect on buttons ──────────────────────────────────────────────
+document.querySelectorAll(".btn").forEach(btn => {
+  btn.addEventListener("click", e => {
+    const r = document.createElement("span");
+    r.className = "ripple";
+    const rect = btn.getBoundingClientRect();
+    const size = Math.max(rect.width, rect.height) * 2;
+    r.style.cssText = `width:${size}px;height:${size}px;left:${e.clientX-rect.left-size/2}px;top:${e.clientY-rect.top-size/2}px`;
+    btn.appendChild(r);
+    setTimeout(()=>r.remove(), 600);
+  });
+});
+
+// ── Particles on letter advance ───────────────────────────────────────────
+function spawnParticles(x, y){
+  const container = document.getElementById("particleContainer");
+  const colors = ["#C0C2C9","#9a9da8","#7a7d8a","#adb0ba","#fff"];
+  for(let i=0;i<28;i++){
+    const p = document.createElement("div");
+    p.className = "particle";
+    const size = 4 + Math.random()*8;
+    const angle = Math.random()*360;
+    const dist  = 60 + Math.random()*140;
+    const tx = Math.cos(angle*Math.PI/180)*dist;
+    const ty = Math.sin(angle*Math.PI/180)*dist;
+    const dur = 0.5 + Math.random()*0.7;
+    p.style.cssText = `
+      left:${x}px; top:${y}px;
+      width:${size}px; height:${size}px;
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      animation-duration:${dur}s;
+      animation-name:particleFly;
+    `;
+    p.style.setProperty("--tx", tx+"px");
+    p.style.setProperty("--ty", ty+"px");
+    // Use keyframe directly via style
+    p.animate([
+      { transform:"translate(0,0) scale(1)", opacity:1 },
+      { transform:`translate(${tx}px,${ty}px) scale(0)`, opacity:0 }
+    ], { duration: dur*1000, easing:"ease-out", fill:"forwards" });
+    container.appendChild(p);
+    setTimeout(()=>p.remove(), dur*1000+50);
+  }
+}
+
+// ── Flash overlay ─────────────────────────────────────────────────────────
+function flash(){
+  const el = document.getElementById("flashOverlay");
+  el.classList.remove("pop");
+  void el.offsetWidth;
+  el.classList.add("pop");
+}
+
+// ── Streak pips ───────────────────────────────────────────────────────────
+function setStreakPips(n){
+  document.querySelectorAll("#streakPips .pip").forEach((p,i) => {
+    p.classList.toggle("lit", i < n);
+  });
+}
+
+// ── App ───────────────────────────────────────────────────────────────────
+ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.24.1/dist/";
+ort.env.wasm.numThreads = 1;
+
+const MODEL_URL       = "./sign_best.onnx";
+const CLASS_NAMES_URL = "./class_names.json";
+const STORAGE_KEY     = "asl_game_scores_v1";
+
+const ARABIC_MAP = {
+  "aleff":"أ","bb":"ب","taa":"ط","thaa":"ث","jeem":"ج","haa":"ح","khaa":"خ",
+  "dal":"د","thal":"ذ","ra":"ر","zay":"ز","seen":"س","sheen":"ش","saad":"ص",
+  "dhad":"ض","ta":"ت","dha":"ظ","ain":"ع","ghain":"غ","fa":"ف","gaaf":"ق",
+  "kaaf":"ك","laam":"ل","meem":"م","nun":"ن","ha":"ه","waw":"و","yaa":"ي",
+  "al":"ال","la":"لا","toot":"ة","ya":"ى"
+};
+
+const INPUT_SIZE     = 416;
+const INFER_EVERY_MS = 150;
+const CONF_TH        = 0.35;
+const IOU_TH         = 0.45;
+const LETTERS_PER_GAME = 10;
+const HIT_CONF       = 0.45;
+const HIT_STREAK     = 4;
+
+const ui = {
+  cam: document.getElementById("cam"),
+  overlay: document.getElementById("overlay"),
+  targetLetter: document.getElementById("targetLetter"),
+  targetSub: document.getElementById("targetSub"),
+  predLetter: document.getElementById("predLetter"),
+  predConf: document.getElementById("predConf"),
+  confFill: document.getElementById("confFill"),
+  status: document.getElementById("status"),
+  statusLed: document.getElementById("statusLed"),
+  playerName: document.getElementById("playerName"),
+  timer: document.getElementById("timer"),
+  modePill: document.getElementById("modePill"),
+  progress: document.getElementById("progress"),
+  myBest: document.getElementById("myBest"),
+  leaderBody: document.getElementById("leaderBody"),
+  btnTryCamera: document.getElementById("btnTryCamera"),
+  btnStartGame: document.getElementById("btnStartGame"),
+  btnStop: document.getElementById("btnStop"),
+  btnRestart: document.getElementById("btnRestart"),
+  nameModalBack: document.getElementById("nameModalBack"),
+  nameInput: document.getElementById("nameInput"),
+  btnCancelName: document.getElementById("btnCancelName"),
+  btnConfirmName: document.getElementById("btnConfirmName"),
+};
+
+const state = {
+  classNames: [], session: null, stream: null, inferLoopOn: false,
+  mode: "idle",
+  practice: { target: null, streak: 0, solved: 0, lastId: -1 },
+  game: { active:false, player:"", startTs:0, timerRAF:0, targets:[], idx:0, streak:0 }
+};
+
+function setStatus(msg){
+  ui.status.textContent = "STATUS: " + msg.toUpperCase();
+  ui.statusLed.className = "status-led";
+  if(/running|loaded|✅|finished/.test(msg)) ui.statusLed.classList.add("on");
+  else if(/error|fail/.test(msg)) ui.statusLed.classList.add("err");
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function fmtMs(ms){
+  const total = Math.max(0, Math.floor(ms));
+  const m  = Math.floor(total / 60000);
+  const s  = Math.floor((total % 60000) / 1000);
+  const cs = Math.floor((total % 1000) / 10);
+  return String(m).padStart(2,"0")+":"+String(s).padStart(2,"0")+"."+String(cs).padStart(2,"0");
+}
+
+function setMode(m){
+  state.mode = m;
+  ui.modePill.textContent = "● " + m.toUpperCase();
+  if(m==="idle") ui.progress.textContent = "—";
+}
+
+function setPredUI(name, arabic, conf){
+  ui.predLetter.textContent = arabic || name || "—";
+  const pct = Math.round((conf||0)*100);
+  ui.predConf.textContent = pct + "%";
+  ui.confFill.style.width = pct + "%";
+}
+
+function burstLetter(){
+  const el = ui.targetLetter;
+  el.classList.remove("burst");
+  void el.offsetWidth;
+  el.classList.add("burst");
+  // spawn particles at letter position
+  const r = el.getBoundingClientRect();
+  spawnParticles(r.left + r.width/2, r.top + r.height/2);
+}
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function loadScores(){ try{ return JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]"); }catch{return[];} }
+function saveScores(a){ localStorage.setItem(STORAGE_KEY,JSON.stringify(a)); }
+
+function upsertScore(player, timeMs){
+  const s = loadScores(); s.push({player,timeMs,at:new Date().toISOString()});
+  saveScores(s); renderLeaderboard();
+}
+
+function bestTimeFor(player){
+  const s = loadScores().filter(s=>s.player===player);
+  if(!s.length) return null;
+  return Math.min(...s.map(s=>s.timeMs));
+}
+
+function renderLeaderboard(){
+  const scores = loadScores();
+  const bestMap = new Map();
+  for(const s of scores){
+    const cur = bestMap.get(s.player);
+    if(!cur || s.timeMs < cur.timeMs) bestMap.set(s.player,{player:s.player,timeMs:s.timeMs,at:s.at});
+  }
+  const arr = Array.from(bestMap.values()).sort((a,b)=>a.timeMs-b.timeMs).slice(0,10);
+  const medals = ["🥇","🥈","🥉"];
+  ui.leaderBody.innerHTML = arr.length
+    ? arr.map((r,i)=>`
+        <tr>
+          <td><span class="rank-medal">${medals[i]||i+1}</span></td>
+          <td>${escapeHtml(r.player)}</td>
+          <td class="mono-td">${fmtMs(r.timeMs)}</td>
+          <td class="mono-td">${r.at.slice(0,10)}</td>
+        </tr>
+      `).join("")
+    : `<tr><td colspan="4" style="text-align:center;padding:28px;color:#6b7fa8;font-family:'JetBrains Mono',monospace;font-size:12px">// no scores yet — be the first</td></tr>`;
+}
+
+function iou(a,b){
+  const x1=Math.max(a.x1,b.x1),y1=Math.max(a.y1,b.y1);
+  const x2=Math.min(a.x2,b.x2),y2=Math.min(a.y2,b.y2);
+  const w=Math.max(0,x2-x1),h=Math.max(0,y2-y1),inter=w*h;
+  return inter/((a.x2-a.x1)*(a.y2-a.y1)+(b.x2-b.x1)*(b.y2-b.y1)-inter+1e-9);
+}
+function nms(dets,iouTh){
+  dets.sort((a,b)=>b.score-a.score);
+  const keep=[];
+  for(const d of dets){let ok=true;for(const k of keep){if(iou(d,k)>iouTh){ok=false;break;}}if(ok)keep.push(d);}
+  return keep;
+}
+
+function drawOverlay(best){
+  const ctx=ui.overlay.getContext("2d");
+  const w=ui.overlay.width=ui.overlay.clientWidth;
+  const h=ui.overlay.height=ui.overlay.clientHeight;
+  ctx.clearRect(0,0,w,h);
+  if(!best) return;
+  const sx=w/INPUT_SIZE,sy=h/INPUT_SIZE;
+  ctx.lineWidth=2.5;
+  ctx.strokeStyle="#C0C2C9";
+  ctx.shadowColor="rgba(90,93,107,0.7)";
+  ctx.shadowBlur=18;
+  ctx.strokeRect(best.x1*sx,best.y1*sy,(best.x2-best.x1)*sx,(best.y2-best.y1)*sy);
+  // corner marks
+  const bx=best.x1*sx,by=best.y1*sy,bw=(best.x2-best.x1)*sx,bh=(best.y2-best.y1)*sy,cl=14;
+  ctx.lineWidth=3; ctx.shadowBlur=22;
+  [[bx,by,1,1],[bx+bw,by,-1,1],[bx,by+bh,1,-1],[bx+bw,by+bh,-1,-1]].forEach(([cx,cy,sx2,sy2])=>{
+    ctx.beginPath(); ctx.moveTo(cx+sx2*cl,cy); ctx.lineTo(cx,cy); ctx.lineTo(cx,cy+sy2*cl); ctx.stroke();
+  });
+}
+
+function makeInputTensorFromVideo(){
+  const v=ui.cam,vw=v.videoWidth,vh=v.videoHeight,side=Math.min(vw,vh);
+  const sx=(vw-side)/2,sy=(vh-side)/2;
+  const c=document.createElement("canvas");
+  c.width=INPUT_SIZE;c.height=INPUT_SIZE;
+  const ctx=c.getContext("2d",{willReadFrequently:true});
+  ctx.translate(INPUT_SIZE,0);ctx.scale(-1,1);
+  ctx.drawImage(v,sx,sy,side,side,0,0,INPUT_SIZE,INPUT_SIZE);
+  const img=ctx.getImageData(0,0,INPUT_SIZE,INPUT_SIZE).data;
+  const chw=new Float32Array(1*3*INPUT_SIZE*INPUT_SIZE),plane=INPUT_SIZE*INPUT_SIZE;
+  let p=0;
+  for(let i=0;i<plane;i++){const r=img[p++]/255,g=img[p++]/255,b=img[p++]/255;p++;chw[i]=r;chw[i+plane]=g;chw[i+2*plane]=b;}
+  return new ort.Tensor("float32",chw,[1,3,INPUT_SIZE,INPUT_SIZE]);
+}
+
+function parseYoloOutput(out){
+  const data=out.data,dims=out.dims;
+  let numBoxes,C,transpose;
+  if(dims.length===3&&dims[1]<dims[2]){transpose=true;C=dims[1];numBoxes=dims[2];}
+  else if(dims.length===3){transpose=false;numBoxes=dims[1];C=dims[2];}
+  else throw new Error("Unexpected dims: "+JSON.stringify(dims));
+  const nc=state.classNames.length,classStart=C-nc,hasObj=(C===nc+5),dets=[];
+  for(let i=0;i<numBoxes;i++){
+    const get=(k)=>transpose?data[k*numBoxes+i]:data[i*C+k];
+    let cx=get(0),cy=get(1),w=get(2),h=get(3);
+    if(cx<=2&&cy<=2&&w<=2&&h<=2){cx*=INPUT_SIZE;cy*=INPUT_SIZE;w*=INPUT_SIZE;h*=INPUT_SIZE;}
+    let obj=1;if(hasObj)obj=get(4);
+    let bs=-1,bid=-1;
+    for(let c=0;c<nc;c++){const s=get(classStart+c),sc=hasObj?(obj*s):s;if(sc>bs){bs=sc;bid=c;}}
+    if(bs>=CONF_TH) dets.push({x1:cx-w/2,y1:cy-h/2,x2:cx+w/2,y2:cy+h/2,score:bs,classId:bid});
+  }
+  return dets;
+}
+
+async function loadClassNames(){
+  setStatus("loading class names...");
+  const res=await fetch(CLASS_NAMES_URL,{cache:"no-store"});
+  if(!res.ok) throw new Error("Missing class_names.json");
+  state.classNames=await res.json();
+  setStatus("class names loaded ✅");
+}
+
+async function loadModel(){
+  setStatus("loading model...");
+  state.session=await ort.InferenceSession.create(MODEL_URL,{executionProviders:["webgl","wasm"],graphOptimizationLevel:"all"});
+  setStatus("model loaded ✅");
+}
+
+async function startCamera(){
+  state.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"},audio:false});
+  ui.cam.srcObject=state.stream;
+  await ui.cam.play();
+}
+
+function stopAll(){
+  setMode("idle");
+  state.practice={target:null,streak:0,solved:0,lastId:-1};
+  state.game.active=false;
+  if(state.game.timerRAF) cancelAnimationFrame(state.game.timerRAF);
+  ui.timer.textContent="00:00.00";
+  ui.playerName.textContent="—";
+  ui.targetLetter.textContent="—";
+  ui.targetSub.textContent="Start practice or launch a game below";
+  setPredUI("","—",0);
+  setStreakPips(0);
+  drawOverlay(null);
+  ui.btnStop.disabled=true;
+  ui.btnRestart.disabled=false;
+  ui.btnTryCamera.disabled=false;
+  ui.btnStartGame.disabled=false;
+  state.inferLoopOn=false;
+  if(state.stream){for(const t of state.stream.getTracks())t.stop();state.stream=null;}
+  setStatus("stopped");
+}
+
+function getEligibleIds(){
+  return state.classNames.map((n,i)=>({i,n,a:ARABIC_MAP[n]||n})).filter(x=>x.a&&x.a!=="");
+}
+function pickTargets(count){
+  const ids=getEligibleIds(),pool=ids.slice(),out=[];
+  for(let k=0;k<count;k++){
+    if(pool.length){const idx=Math.floor(Math.random()*pool.length);out.push(pool.splice(idx,1)[0]);}
+    else out.push(ids[Math.floor(Math.random()*ids.length)]);
+  }
+  return out.map(x=>({classId:x.i,name:x.n,arabic:x.a}));
+}
+function pickOneTarget(){
+  const ids=getEligibleIds();
+  return ids[Math.floor(Math.random()*ids.length)];
+}
+
+function showPracticeTarget(){
+  const t=state.practice.target;
+  ui.targetLetter.textContent=t?t.a:"—"; burstLetter();
+  ui.targetSub.textContent="Practice mode — hold the sign until it's detected ✓";
+  ui.playerName.textContent="Guest";
+  ui.timer.textContent="00:00.00";
+  ui.progress.textContent="Done: "+state.practice.solved;
+}
+
+function startPractice(){
+  setMode("practice");
+  state.game.active = false;
+
+  state.practice.target = null;
+  state.practice.streak = 0;
+  state.practice.solved = 0;
+  state.practice.lastId = -1;
+
+  ui.targetLetter.textContent = "—";
+  ui.targetSub.textContent = "Practice mode — show any sign to see detection";
+  ui.playerName.textContent = "Guest";
+  ui.timer.textContent = "00:00.00";
+  ui.progress.textContent = "—";
+
+  setStreakPips(0);
+
+  ui.btnStop.disabled = false;
+  ui.btnRestart.disabled = true;
+
+  setStatus("practice running");
+}
+
+function showTarget(){
+  const t=state.game.targets[state.game.idx];
+  ui.targetLetter.textContent=t?t.arabic:"—"; burstLetter();
+  ui.targetSub.textContent=t?"Game mode — sign this letter to advance":"—";
+  ui.progress.textContent=`${state.game.idx} / ${LETTERS_PER_GAME}`;
+}
+
+function startTimer(){
+  const tick=()=>{
+    if(!state.game.active)return;
+    ui.timer.textContent=fmtMs(performance.now()-state.game.startTs);
+    state.game.timerRAF=requestAnimationFrame(tick);
+  };
+  state.game.timerRAF=requestAnimationFrame(tick);
+}
+
+function finishGame(){
+  state.game.active=false;
+  const totalMs=performance.now()-state.game.startTs;
+  ui.targetLetter.textContent="✦"; burstLetter(); flash();
+  ui.targetSub.textContent="Complete! Time: "+fmtMs(totalMs);
+  ui.progress.textContent=`${LETTERS_PER_GAME} / ${LETTERS_PER_GAME}`;
+  upsertScore(state.game.player,totalMs);
+  const best=bestTimeFor(state.game.player);
+  ui.myBest.textContent=best!=null?fmtMs(best):"—";
+  ui.btnStop.disabled=true;
+  ui.btnRestart.disabled=false;
+  ui.btnTryCamera.disabled=false;
+  ui.btnStartGame.disabled=false;
+  setStatus("game finished ✅");
+}
+
+async function inferLoop(){
+  state.inferLoopOn=true;
+  while(state.inferLoopOn){
+    if(!state.session||!ui.cam.videoWidth){await sleep(50);continue;}
+    try{
+      const input=makeInputTensorFromVideo();
+      const outputs=await state.session.run({[state.session.inputNames[0]]:input});
+      const out=outputs[state.session.outputNames[0]];
+      const dets=parseYoloOutput(out);
+      const kept=nms(dets,IOU_TH);
+      const best=kept.length?kept[0]:null;
+      if(best){
+        const name=state.classNames[best.classId]??String(best.classId);
+        const arabic=ARABIC_MAP[name]??name;
+        setPredUI(name,arabic,best.score);
+        drawOverlay(best);
+
+        // Practice
+        // Practice (no random target): show stability pips for detected class
+        if(state.mode === "practice"){
+          if(best.score >= HIT_CONF){
+            if(best.classId === state.practice.lastId) state.practice.streak++;
+            else { state.practice.lastId = best.classId; state.practice.streak = 1; }
+            setStreakPips(Math.min(state.practice.streak, HIT_STREAK));
+          } else {
+            state.practice.lastId = -1;
+            state.practice.streak = 0;
+            setStreakPips(0);
+          }
+        }
+
+        // Game
+        if(state.game.active){
+          const target=state.game.targets[state.game.idx];
+          if(target&&best.classId===target.classId&&best.score>=HIT_CONF){
+            state.game.streak++;
+            setStreakPips(state.game.streak);
+            if(state.game.streak>=HIT_STREAK){
+              state.game.streak=0;setStreakPips(0);state.game.idx++;
+              if(state.game.idx>=LETTERS_PER_GAME){finishGame();}else{showTarget();}
+            }
+          }else{state.game.streak=0;setStreakPips(0);}
+        }
+      }else{
+        setPredUI("","—",0);drawOverlay(null);
+        if(state.mode==="practice"){state.practice.lastId=-1; state.practice.streak=0; setStreakPips(0);}
+        if(state.game.active){state.game.streak=0;setStreakPips(0);}
+      }
+    }catch(e){setStatus("error: "+e.message);}
+    await sleep(INFER_EVERY_MS);
+  }
+}
+
+function openNameModal(){ ui.nameInput.value=""; ui.nameModalBack.style.display="flex"; ui.nameInput.focus(); }
+function closeNameModal(){ ui.nameModalBack.style.display="none"; }
+
+async function ensureReady(){
+  if(!state.classNames.length) await loadClassNames();
+  if(!state.session) await loadModel();
+  if(!state.stream) await startCamera();
+  if(!state.inferLoopOn) inferLoop();
+}
+
+function beginGame(player){
+  setMode("game");
+  state.practice={target:null,streak:0,solved:0,lastId:-1};
+  state.game.player=player;ui.playerName.textContent=player;
+  const best=bestTimeFor(player);
+  ui.myBest.textContent=best!=null?fmtMs(best):"—";
+  state.game.targets=pickTargets(LETTERS_PER_GAME);
+  state.game.idx=0;state.game.streak=0;
+  state.game.startTs=performance.now();state.game.active=true;
+  ui.btnStop.disabled=false;ui.btnRestart.disabled=true;
+  ui.btnTryCamera.disabled=true;ui.btnStartGame.disabled=true;
+  showTarget();startTimer();setStatus("game running");
+}
+
+ui.btnTryCamera.onclick=async()=>{
+  ui.btnTryCamera.disabled=true;
+  try{setStatus("preparing...");await ensureReady();startPractice();}
+  catch(e){setStatus("failed: "+e.message);ui.btnTryCamera.disabled=false;}
+};
+
+ui.btnStartGame.onclick=async()=>{
+  ui.btnStartGame.disabled=true;
+  try{
+    setStatus("preparing...");
+    await ensureReady();
+
+    // Clear any previous letter — random letters only appear AFTER name entry
+    setMode("idle");
+    ui.targetLetter.textContent = "—";
+    ui.targetSub.textContent = "Preparing game… enter your name";
+    setStreakPips(0);
+
+    openNameModal();
+    ui.btnStartGame.disabled=false;
+  }
+  catch(e){setStatus("failed: "+e.message);ui.btnStartGame.disabled=false;}
+};
+
+ui.btnStop.onclick=()=>stopAll();
+ui.btnRestart.onclick=()=>{ui.btnRestart.disabled=true;ui.btnStartGame.click();};
+ui.btnCancelName.onclick=()=>closeNameModal();
+ui.btnConfirmName.onclick=()=>{
+  const name=ui.nameInput.value.trim();
+  if(!name){ui.nameInput.focus();return;}
+  closeNameModal();beginGame(name);
+};
+ui.nameInput.addEventListener("keydown",e=>{if(e.key==="Enter")ui.btnConfirmName.click();});
+
+// ── Animated headline: split text into per-letter spans ──────────────────
+(function(){
+  const text = "Arabic Sign Language";
+  const h1 = document.getElementById("headline");
+  let delay = 0.08; // seconds per letter
+  [...text].forEach((char, i) => {
+    const span = document.createElement("span");
+    if(char === " "){
+      span.className = "letter space";
+      span.innerHTML = "&nbsp;";
+    } else {
+      span.className = "letter";
+      span.textContent = char;
+    }
+    span.style.animationDelay = (0.1 + i * delay) + "s";
+    h1.appendChild(span);
+  });
+})();
+
+renderLeaderboard();
+setMode("idle");
+setStatus("idle");
+</script>
+</body>
+</html>
